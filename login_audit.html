@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Login System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#165DFF',
+                        success: '#36D399',
+                        warning: '#FBBD23',
+                        error: '#F87272',
+                        dark: '#1E293B',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .input-focus {
+                @apply focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none;
+            }
+            .log-entry {
+                @apply py-1 border-b border-slate-100 last:border-0;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans flex items-center justify-center p-4">
+
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 space-y-6">
+        
+        
+        <div class="text-center">
+            <h1 class="text-[clamp(1.5rem,3vw,2rem)] font-bold text-dark mb-2">Login Form</h1>
+            <p class="text-slate-500 text-sm">Please enter your credentials to proceed</p>
+        </div>
+
+        
+        <div class="space-y-4">
+            <div class="space-y-2">
+                <label for="username" class="block text-sm font-medium text-slate-700">Username</label>
+                <input 
+                    type="text" 
+                    id="username" 
+                    placeholder="Enter username"
+                    class="w-full px-4 py-3 rounded-lg border border-slate-300 transition-all duration-200 input-focus"
+                >
+            </div>
+
+            <div class="space-y-2">
+                <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
+                <input 
+                    type="password" 
+                    id="password" 
+                    placeholder="Enter password"
+                    class="w-full px-4 py-3 rounded-lg border border-slate-300 transition-all duration-200 input-focus"
+                >
+            </div>
+        </div>
+
+        
+        <div class="flex gap-3 pt-2">
+            <button 
+                onclick="login()" 
+                class="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 shadow-md shadow-primary/30">
+                Login
+            </button>
+            <button 
+                onclick="clearLogs()" 
+                class="px-6 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg transition-all duration-200">
+                Clear
+            </button>
+        </div>
+
+        
+        <div class="mt-8">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-semibold text-slate-700 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path /></svg>
+                    
+                </h3>
+            </div>
+            <div 
+                id="logArea" 
+                class="bg-slate-50 border border-slate-200 rounded-xl p-4 min-h-[180px] max-h-[300px] overflow-y-auto font-mono text-xs relative">
+                
+            </div>
+        </div>
+    </div>
+
+    <script>
+        
+        const validUsers = {
+            admin: "password123",
+            user: "userpass"
+        };
+
+        let failedAttempts = {};
+
+        function getTimestamp() {
+            return new Date().toISOString();
+        }
+
+        
+        function logMessage(level, message) {
+            const logArea = document.getElementById("logArea");
+            
+            // Define colors based on level
+            let levelClass = 'text-slate-500'; 
+            if(level === 'success') levelClass = 'text-success';
+            if(level === 'warning') levelClass = 'text-warning';
+            if(level === 'warning' || level === 'warning') levelClass = 'text-warning';
+
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `
+                <span class="text-slate-400">${getTimestamp()}</span>
+                <span class="mx-2 font-bold ${levelClass}">[${level.toUpperCase()}]</span>
+                <span class="text-slate-700">${message}</span>
+            `;
+            
+            logArea.appendChild(entry);
+            logArea.scrollTop = logArea.scrollHeight; 
+        }
+
+        const suspiciousPatterns = [
+            /<script>/gi, /--/g, /'/g, /"/g, /;/g, /OR 1=1/gi, /DROP/gi
+        ];
+
+        function isSuspicious(input) {
+            return suspiciousPatterns.some(pattern => input.match(pattern));
+        }
+
+        function login() {
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+
+            if (!username || !password) {
+                logMessage("warning", "Login failed: Fields cannot be empty.");
+                return;
+            }
+
+            if (isSuspicious(username) || isSuspicious(password)) {
+                logMessage("Warning", "Suspicious input detected! Possible injection attempt.");
+                return;
+            }
+
+            if (validUsers[username] && validUsers[username] === password) {
+                logMessage("success", `Login successful. Welcome, ${username}!`);
+                failedAttempts[username] = 0;
+            } else {
+                logMessage("warning", `Login failed: Invalid credentials for '${username}'`);
+                
+                failedAttempts[username] = (failedAttempts[username] || 0) + 1;
+                
+                if (failedAttempts[username] >= 3) {
+                    logMessage("Warning", `WARNING: User '${username}' locked after 3 failed attempts!`);
+                }
+            }
+        }
+
+        function clearLogs() {
+            document.getElementById("logArea").innerHTML = "";
+            logMessage("info", "System log cleared.");
+        }
+    </script>
+</body>
+</html>
